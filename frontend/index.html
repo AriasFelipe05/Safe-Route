@@ -1,0 +1,213 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SafeRoute — Gestión de Incidentes</title>
+  <link
+    href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css"
+    rel="stylesheet"
+  />
+  <link
+    rel="stylesheet"
+    href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+  />
+  <style>
+    body {
+      background-color: #f4f6f9;
+    }
+    .navbar-brand span {
+      font-weight: 700;
+    }
+    .card {
+      border: none;
+      border-radius: 12px;
+      box-shadow: 0 2px 10px rgba(0, 0, 0, 0.06);
+    }
+    #mapa {
+      height: 320px;
+      width: 100%;
+      border-radius: 10px;
+    }
+  </style>
+</head>
+<body>
+  <nav class="navbar navbar-dark bg-dark mb-4">
+    <div class="container">
+      <a class="navbar-brand" href="#">
+        <span>SafeRoute</span> <small class="text-secondary">| Rutas Seguras</small>
+      </a>
+      <div class="d-flex align-items-center gap-2">
+        <span class="badge bg-secondary" id="badge-rol">Rol: Ciudadano / Estudiante</span>
+        <button type="button" class="btn btn-sm btn-outline-light" id="btn-toggle-admin">
+          Modo Admin
+        </button>
+      </div>
+    </div>
+  </nav>
+
+  <div class="container pb-5">
+    <!-- Tarjetas de estadísticas (Aggregation Pipeline de MongoDB) -->
+    <div class="row g-3 mb-4">
+      <div class="col-md-4">
+        <div class="card p-3">
+          <small class="text-muted">Incidentes registrados</small>
+          <h4 class="mb-0 mt-1" id="stat-total">0</h4>
+        </div>
+      </div>
+      <div class="col-md-4">
+        <div class="card p-3">
+          <small class="text-muted">Peligrosidad Alta</small>
+          <h4 class="mb-0 mt-1 text-danger" id="stat-alto">0</h4>
+        </div>
+      </div>
+      <div class="col-md-4">
+        <div class="card p-3">
+          <small class="text-muted">Categoría más reportada</small>
+          <h6 class="mb-0 mt-2" id="stat-top-tipo">Sin datos</h6>
+        </div>
+      </div>
+    </div>
+
+    <div class="row g-4">
+      <!-- Columna izquierda: Formulario -->
+      <div class="col-lg-4">
+        <div class="card p-4">
+          <h5 class="card-title mb-3" id="titulo-formulario">Registrar incidente</h5>
+          <form id="form-incidente">
+            <input type="hidden" id="incidente-id" />
+
+            <div class="mb-3">
+              <label for="tipo_incidente" class="form-label">Tipo de incidente</label>
+              <select id="tipo_incidente" class="form-select" required>
+                <option value="" selected disabled>Seleccione una opción...</option>
+                <option value="Robo / Asalto">Robo / Asalto</option>
+                <option value="Iluminacion deficiente">Iluminacion deficiente</option>
+                <option value="Acoso callejero">Acoso callejero</option>
+                <option value="Accidente vial">Accidente vial</option>
+                <option value="Obra / Obstaculo vial">Obra / Obstaculo vial</option>
+                <option value="Inundacion">Inundacion</option>
+              </select>
+            </div>
+
+            <div class="mb-3">
+              <label for="descripcion" class="form-label">Descripción</label>
+              <textarea
+                id="descripcion"
+                class="form-control"
+                rows="3"
+                placeholder="Detalle lo ocurrido..."
+                required
+              ></textarea>
+            </div>
+
+            <div class="row g-2 mb-2">
+              <div class="col-6">
+                <label for="longitud" class="form-label">Longitud</label>
+                <input
+                  type="number"
+                  step="any"
+                  id="longitud"
+                  class="form-control"
+                  placeholder="-84.0832"
+                  required
+                />
+              </div>
+              <div class="col-6">
+                <label for="latitud" class="form-label">Latitud</label>
+                <input
+                  type="number"
+                  step="any"
+                  id="latitud"
+                  class="form-control"
+                  placeholder="9.9328"
+                  required
+                />
+              </div>
+            </div>
+            <small class="text-muted d-block mb-3">Tip: haz clic en el mapa para llenar coordenadas.</small>
+
+            <div class="row g-2 mb-3">
+              <div class="col-6">
+                <label for="nivel_peligrosidad" class="form-label">Peligrosidad</label>
+                <select id="nivel_peligrosidad" class="form-select">
+                  <option value="Bajo">Bajo</option>
+                  <option value="Medio" selected>Medio</option>
+                  <option value="Alto">Alto</option>
+                </select>
+              </div>
+              <div class="col-6">
+                <label for="estado" class="form-label">Estado</label>
+                <select id="estado" class="form-select">
+                  <option value="Activo" selected>Activo</option>
+                  <option value="En revision">En revision</option>
+                  <option value="Resuelto">Resuelto</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="mb-3">
+              <label for="usuario_reporta" class="form-label">Usuario que reporta</label>
+              <input
+                type="text"
+                id="usuario_reporta"
+                class="form-control"
+                placeholder="Anonimo o correo@ufide.ac.cr"
+              />
+            </div>
+
+            <div class="d-grid gap-2">
+              <button type="submit" class="btn btn-primary" id="btn-guardar">
+                Guardar incidente
+              </button>
+              <button type="button" class="btn btn-outline-secondary d-none" id="btn-cancelar">
+                Cancelar edición
+              </button>
+            </div>
+          </form>
+        </div>
+      </div>
+
+      <!-- Columna derecha: Mapa + Tabla -->
+      <div class="col-lg-8">
+        <div class="card p-4 mb-4">
+          <h5 class="card-title mb-3">Mapa de incidentes y zonas de riesgo</h5>
+          <div id="mapa"></div>
+        </div>
+
+        <div class="card p-4">
+          <div class="d-flex justify-content-between align-items-center mb-3">
+            <h5 class="card-title mb-0">Incidentes registrados</h5>
+            <button type="button" class="btn btn-sm btn-outline-primary" id="btn-refrescar">
+              Actualizar lista
+            </button>
+          </div>
+
+          <div class="table-responsive">
+            <table class="table table-hover align-middle">
+              <thead class="table-light">
+                <tr>
+                  <th>Tipo</th>
+                  <th>Descripción</th>
+                  <th>Peligrosidad</th>
+                  <th>Estado</th>
+                  <th class="text-end">Acciones</th>
+                </tr>
+              </thead>
+              <tbody id="tabla-incidentes">
+                <tr>
+                  <td colspan="5" class="text-center text-muted">Cargando incidentes...</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
